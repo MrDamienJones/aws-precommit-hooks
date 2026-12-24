@@ -56,7 +56,7 @@ def main(argv=None) -> int:
             continue
 
         for lineno, line in enumerate(text.splitlines(), start=1):
-            if INLINE_MARKER in line:
+            if f"# {INLINE_MARKER}" in line:
                 continue
             found = [m for pattern in PERSONAL_PATH_RES for m in pattern.finditer(line)]
             if any(m.group("name").lower().rstrip(".") not in allowlist for m in found):
