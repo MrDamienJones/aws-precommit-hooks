@@ -45,3 +45,21 @@
   stages: [pre-push]
   always_run: true
   pass_filenames: false
+
+- id: no-raw-data-files
+  name: Block committed data files
+  description: >
+    Fails if a data file (CSV, Parquet, Excel and similar) is committed. Use
+    `--also` to block more filename patterns.
+  entry: no-raw-data-files
+  language: python
+  types: [file]
+
+- id: no-personal-paths
+  name: Block paths to a personal home folder
+  description: >
+    Fails if a committed file contains a path to a named user's home folder
+    on Windows, macOS or Linux.
+  entry: no-personal-paths
+  language: python
+  types: [text]

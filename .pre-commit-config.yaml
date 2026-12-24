@@ -61,3 +61,13 @@ repos:
         stages: [pre-push]
         always_run: true
         pass_filenames: false
+      - id: no-raw-data-files
+        name: Block committed data files
+        entry: python -m aws_precommit_hooks.check_raw_data_files
+        language: system
+        types: [file]
+      - id: no-personal-paths
+        name: Block paths to a personal home folder
+        entry: python -m aws_precommit_hooks.check_personal_paths
+        language: system
+        types: [text]

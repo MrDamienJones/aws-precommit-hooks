@@ -17,7 +17,7 @@ etc.) are on the venv's path - required both for `pip install .` consumers and f
 repo's own `.pre-commit-config.yaml`, which dogfoods its own hooks against itself via
 `python -m aws_precommit_hooks.<module>`.
 
-## Hooks
+## AWS Hooks
 
 ### `no-real-aws-account-ids`
 
@@ -54,6 +54,10 @@ the result (see `tests/test_ai_storage_stack.py::TestCdkNag` in the storage repo
 See
 [aws_precommit_hooks/check_cdk_nag_present.py](aws_precommit_hooks/check_cdk_nag_present.py).
 
+## General Hooks
+
+These hooks are not specific to AWS. Any repo can use them.
+
 ### `no-push-from-main`
 
 Fails a `git push` made while checked out on `main`/`master` directly - "everything goes
@@ -65,9 +69,29 @@ on the repo itself; this hook just catches the common accident before it leaves 
 machine. Override the protected-branch list per-repo via `PROTECTED_BRANCHES=` in
 `.precommit-hooks-allowlist.txt`. See
 [aws_precommit_hooks/check_no_push_from_main.py](aws_precommit_hooks/check_no_push_from_main.py).
-Not AWS-specific (unlike the other hooks here) - kept in this repo for now since it's
-small and this is where it was first needed; a candidate to move if a general,
-non-AWS-scoped hooks repo ever exists.
+
+### `no-raw-data-files`
+
+Fails if a data file is committed: `.avro`, `.csv`, `.orc`, `.parquet`, `.tsv`, `.xls` or
+`.xlsx`. Exports can hold personal data, and Git keeps every version. To block more files in
+one repo, use `--also` with a filename pattern:
+
+```yaml
+      - id: no-raw-data-files
+        args: [--also, "iTunes-*.txt"]
+```
+
+To allow a file, such as a test fixture, add its path or a pattern to
+`.precommit-hooks-allowlist.txt`. See
+[aws_precommit_hooks/check_raw_data_files.py](aws_precommit_hooks/check_raw_data_files.py).
+
+### `no-personal-paths`
+
+Fails if a text file contains a path to the home folder of a named user on Windows, macOS or
+Linux. These paths show a username and work on one machine only. Placeholder names, such as
+`you`, and system accounts, such as `runner`, are allowed. See
+[aws_precommit_hooks/check_personal_paths.py](aws_precommit_hooks/check_personal_paths.py)
+for the full list and how to add an exception.
 
 ## Using this from another repo
 
@@ -86,6 +110,8 @@ repos:
       - id: require-cdk-nag-present
       - id: no-push-from-main
 ```
+
+`no-raw-data-files` and `no-personal-paths` are not in v1.0.0. They need the next release.
 
 `no-push-from-main` runs at the `pre-push` git hook stage, not the default `commit` stage -
 the `default_install_hook_types` line above is what makes a plain `pre-commit install`
