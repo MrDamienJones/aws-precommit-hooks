@@ -1,7 +1,10 @@
 # aws-precommit-hooks
 
-Shared [pre-commit](https://pre-commit.com) hooks for AWS repos, meant to be reused across
-unrelated AWS accounts/orgs (not tied to any one of them) rather than copy-pasted into each repo.
+Shared [pre-commit](https://pre-commit.com) hooks for AWS repos. They are not tied to one AWS
+account or organisation, so you can use them in any repo.
+
+This repo is public so that my own workflows can use it. You can use it under the
+[MIT licence](LICENSE), but I do not offer support, and hooks can change between versions.
 
 ## Setup
 
@@ -12,9 +15,8 @@ pip install -r requirements-dev.txt
 pre-commit install
 ```
 
-`requirements-dev.txt` includes `-e .`, so the console scripts (`no-real-aws-account-ids`,
-etc.) are on the venv's path - required both for `pip install .` consumers and for this
-repo's own `.pre-commit-config.yaml`, which dogfoods its own hooks against itself via
+`requirements-dev.txt` includes `-e .`, which installs this package into the virtual environment.
+This repo's own `.pre-commit-config.yaml` needs that, because it runs the hooks with
 `python -m aws_precommit_hooks.<module>`.
 
 ## AWS Hooks
@@ -22,36 +24,39 @@ repo's own `.pre-commit-config.yaml`, which dogfoods its own hooks against itsel
 ### `no-real-aws-account-ids`
 
 Fails if a committed file contains a 12-digit number shaped like a real AWS account ID
-that isn't a recognised placeholder. See
+that isn't a recognised placeholder. The hyphenated form (`1234-5678-9012`) also counts. See
 [aws_precommit_hooks/check_aws_account_ids.py](aws_precommit_hooks/check_aws_account_ids.py)
 for what counts as a placeholder and how to add a per-repo exception.
 
 ### `no-destroy-removal-policy`
 
 Fails if `RemovalPolicy.DESTROY` is committed (Python or TypeScript CDK) without an
-explicit `# allow-destroy-policy` marker on that line. Not a ban - DESTROY may be the
-right call for a throwaway/sandbox stack - just a requirement that the choice is visible
-rather than silent. See
+explicit `allow-destroy-policy` comment on that line. This is not a ban.
+`DESTROY` may be correct for a sandbox stack. The comment makes the choice visible. See
 [aws_precommit_hooks/check_destroy_removal_policy.py](aws_precommit_hooks/check_destroy_removal_policy.py).
 
 ### `no-committed-iac-state`
 
-Fails if `cdk.context.json` or a Terraform `.tfstate`/`.tfstate.backup` file is committed.
-Both hold resolved, account-specific values that are meant to be generated locally/in CI,
-not committed - this is a backstop for when `.gitignore` gets bypassed by a `git add -f`.
-See
+Fails if one of these files is committed:
+
+- a Terraform `.tfstate` file or one of its backups, which can hold secrets in plaintext
+- a file in `cdk.out/`, which is generated output
+- `cdk.context.json`
+
+`cdk.context.json` can hold AWS account IDs, VPC and subnet IDs, and values read from SSM
+parameters. However,
+[AWS says to commit it](https://docs.aws.amazon.com/cdk/v2/guide/context.html), because
+different lookup values can change or replace resources. In a public repo, keep the block. In a
+private repo, add the path of the file to `.precommit-hooks-allowlist.txt`. See
 [aws_precommit_hooks/check_committed_iac_state.py](aws_precommit_hooks/check_committed_iac_state.py)
 for the per-file exception mechanism.
 
 ### `require-cdk-nag-present`
 
-Fails if a file constructs a `cdk.App()` but never mentions `AwsSolutionsChecks`. This is
-a cheap, static presence check, **not real verification** - it only proves the string
-appears somewhere in the file, not that cdk-nag is actually wired in and passing. Pair it
-with a pytest test that actually synthesizes the stack with cdk-nag attached and asserts on
-the result (see `tests/test_ai_storage_stack.py::TestCdkNag` in the storage repo, or
-`infra/tests/test_garmin_agent_stack.py::TestCdkNag` in garmin_analysis, for the real check).
-See
+Fails if a file constructs a CDK App but never mentions a cdk-nag rule pack, such as
+`AwsSolutionsChecks`. Test files are skipped. This hook
+only finds the name in the file. It does not prove that cdk-nag runs or passes. For that, add a
+pytest test that synthesises the stack with cdk-nag attached and asserts on the result. See
 [aws_precommit_hooks/check_cdk_nag_present.py](aws_precommit_hooks/check_cdk_nag_present.py).
 
 ## General Hooks
@@ -60,20 +65,19 @@ These hooks are not specific to AWS. Any repo can use them.
 
 ### `no-push-from-main`
 
-Fails a `git push` made while checked out on `main`/`master` directly - "everything goes
-via a branch and a PR/MR". This is a **local speed bump, not real enforcement**: it only
-fires on a machine that ran `pre-commit install` for the `pre-push` hook stage, and
-`git push --no-verify` skips it entirely. The actual guarantee is server-side branch
-protection on the remote (require a PR before merging, block direct pushes) - set that up
-on the repo itself; this hook just catches the common accident before it leaves your
-machine. Override the protected-branch list per-repo via `PROTECTED_BRANCHES=` in
+Fails a `git push` that targets `main` or `master`, whichever branch is checked out. This
+hook catches accidents, but it does not enforce anything. It runs only on a machine where you ran
+`pre-commit install` for the `pre-push` stage, and `git push --no-verify` skips it. To enforce the
+rule, set up branch protection on the remote. If one push updates more than one branch, the hook
+sees only the first. Override the protected-branch list per-repo via `PROTECTED_BRANCHES=` in
 `.precommit-hooks-allowlist.txt`. See
 [aws_precommit_hooks/check_no_push_from_main.py](aws_precommit_hooks/check_no_push_from_main.py).
 
 ### `no-raw-data-files`
 
-Fails if a data file is committed: `.avro`, `.csv`, `.orc`, `.parquet`, `.tsv`, `.xls` or
-`.xlsx`. Exports can hold personal data, and Git keeps every version. To block more files in
+Fails if a data file is committed: `.avro`, `.csv`, `.jsonl`, `.orc`, `.parquet`, `.sqlite`,
+`.sqlite3`, `.tsv`, `.xls`, `.xlsb`, `.xlsm`, `.xlsx`, or a compressed copy such as `.csv.gz`.
+Exports can hold personal data, and Git keeps every version. To block more files in
 one repo, use `--also` with a filename pattern:
 
 ```yaml
@@ -93,7 +97,7 @@ Linux. These paths show a username and work on one machine only. Placeholder nam
 [aws_precommit_hooks/check_personal_paths.py](aws_precommit_hooks/check_personal_paths.py)
 for the full list and how to add an exception.
 
-## Using this from another repo
+## Use These Hooks From Another Repo
 
 Add the hooks you want to that repo's `.pre-commit-config.yaml`:
 
@@ -111,33 +115,36 @@ repos:
       - id: no-push-from-main
 ```
 
-`no-raw-data-files` and `no-personal-paths` are not in v1.0.0. They need the next release.
+`no-raw-data-files` and `no-personal-paths` are not in v1.0.0. They need v1.1.0.
 
-`no-push-from-main` runs at the `pre-push` git hook stage, not the default `commit` stage -
-the `default_install_hook_types` line above is what makes a plain `pre-commit install`
-enable both (otherwise `pre-push` hooks are silently never installed and never run).
+`no-push-from-main` runs at the `pre-push` stage, not the default `pre-commit` stage. The
+`default_install_hook_types` line makes `pre-commit install` install both. Without that line, the
+`pre-push` hook does not run, and you get no warning.
 
 ## Tests
 
-Each hook has a matching pytest file under `tests/` covering its positive/negative
-cases and exception mechanisms directly (no subprocess involved - `main()` is called
-in-process, which is faster and doesn't hit platform-specific process-launching quirks).
+Each hook has a matching pytest file in `tests/`. The tests call `main()` in-process, which is
+faster than a subprocess and works the same on each platform.
 
 ```bat
 pytest tests/ -v
 ```
 
-This repo also dogfoods its own hooks (plus generic hygiene, ruff, detect-secrets)
-against itself via `.pre-commit-config.yaml`:
+This repo also runs its own hooks on itself, with ruff, detect-secrets and some general checks:
 
 ```bat
 pre-commit run --all-files
 ```
 
-## Releasing a new version
+GitHub Actions runs the tests and the hooks on Windows and Linux for each pull request.
 
-`main` is protected on GitHub (PR required, no direct pushes, applies to admins too) -
-land changes via a branch + PR, then from `main`:
+## Release a New Version
+
+Branch protection on `main` requires a PR, for admins too.
+
+1. On a branch, update `version` in `pyproject.toml` to match the new tag.
+2. Open a PR and merge it.
+3. From `main`, create the tag and push it:
 
 ```bat
 git tag vX.Y.Z -m "..."

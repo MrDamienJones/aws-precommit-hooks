@@ -1,8 +1,10 @@
 [project]
 name = "aws-precommit-hooks"
-version = "0.1.0"
+version = "1.1.0"
 description = "Shared pre-commit hooks for AWS repos, reused across unrelated accounts/orgs"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 
 [project.scripts]
 no-real-aws-account-ids = "aws_precommit_hooks.check_aws_account_ids:main"
@@ -14,7 +16,7 @@ no-raw-data-files = "aws_precommit_hooks.check_raw_data_files:main"
 no-personal-paths = "aws_precommit_hooks.check_personal_paths:main"
 
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
@@ -22,7 +24,7 @@ include = ["aws_precommit_hooks*"]
 
 [tool.ruff]
 line-length = 110
-target-version = "py39"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]

@@ -53,3 +53,18 @@ def test_ignores_binary_files(tmp_path):
     path = tmp_path / "binary.dat"
     path.write_bytes(bytes([0xFF, 0xFE, 0x00, 0x01]) * 4)
     assert main([str(path)]) == 0
+
+
+def test_flags_an_import_alias(tmp_path):
+    content = "from aws_cdk import RemovalPolicy as RP\nx = RP.DESTROY\n"  # allow-destroy-policy
+    path = _write(tmp_path, content)
+    assert main([str(path)]) == 1
+
+
+def test_unrelated_destroy_passes(tmp_path):
+    assert main([str(_write(tmp_path, "x = Action.DESTROY\n"))]) == 0
+
+
+def test_typescript_comment_marker(tmp_path):
+    path = _write(tmp_path, "removalPolicy: RemovalPolicy.DESTROY, // allow-destroy-policy\n")
+    assert main([str(path)]) == 0

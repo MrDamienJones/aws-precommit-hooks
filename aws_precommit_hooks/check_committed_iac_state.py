@@ -1,52 +1,53 @@
-"""Fail if CDK/Terraform state or context files are committed.
+"""Fail if CDK/Terraform state, context or output files are committed.
 
-`cdk.context.json` holds resolved, account-specific lookups (AZs, VPC IDs,
-AMI IDs). Terraform state files can hold real secret values in plaintext.
-Both are meant to be generated locally/in CI, not committed - `.gitignore`
-normally keeps them out, but doesn't stop a deliberate `git add -f`. This
-hook is that second line of defense.
+Terraform state files (and their backups) can hold real secret values in
+plaintext. `cdk.out/` is generated output that names the target account.
+`.gitignore` normally keeps them out, but doesn't stop a deliberate
+`git add -f`. This hook is that second line of defense.
 
-To allow a specific file (rare - e.g. an intentionally-committed example),
-add its exact repo-relative path to `.precommit-hooks-allowlist.txt` at the
+`cdk.context.json` is a trade-off, not a mistake. It caches lookups: account
+IDs, VPC and subnet IDs, AMI IDs, hosted zones, and the plaintext value of any
+SSM parameter read with `valueFromLookup`. AWS says to commit it, because
+without it a later synth can resolve different values and change or replace
+resources. This hook blocks it by default because it was written with public
+repos in mind. In a private repo, allow it.
+
+To allow a specific file, add its exact repo-relative path to `.precommit-hooks-allowlist.txt` at the
 repo root.
 """
 
+import re
 import sys
-from pathlib import Path
+from pathlib import PurePosixPath
+
+from aws_precommit_hooks._common import ALLOWLIST_FILENAME, load_allowlist
 
 FORBIDDEN_NAMES = {"cdk.context.json"}
-FORBIDDEN_SUFFIXES = (".tfstate", ".tfstate.backup")
-ALLOWLIST_FILENAME = ".precommit-hooks-allowlist.txt"
+FORBIDDEN_FOLDERS = {"cdk.out"}
+# Any suffix counts: terraform.tfstate.1700000000.backup, .tfstate.bak, .tfstate.lock.info
+TFSTATE_RE = re.compile(r"\.tfstate(?:\.|$)", re.IGNORECASE)
 
 
-def _load_repo_allowlist() -> set:
-    allowlist_path = Path.cwd() / ALLOWLIST_FILENAME
-    if not allowlist_path.exists():
-        return set()
-    entries = set()
-    for line in allowlist_path.read_text().splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            entries.add(line)
-    return entries
-
-
-def _is_forbidden(filename: str) -> bool:
-    name = Path(filename).name
-    return name in FORBIDDEN_NAMES or name.endswith(FORBIDDEN_SUFFIXES)
+def _is_forbidden(normalized: str) -> bool:
+    path = PurePosixPath(normalized)
+    return (
+        path.name in FORBIDDEN_NAMES
+        or bool(TFSTATE_RE.search(path.name))
+        or not FORBIDDEN_FOLDERS.isdisjoint(path.parts[:-1])
+    )
 
 
 def main(argv=None) -> int:
     argv = argv if argv is not None else sys.argv[1:]
-    allowlist = _load_repo_allowlist()
+    allowlist = load_allowlist()
     failed = False
 
     for filename in argv:
         normalized = filename.replace("\\", "/")
-        if normalized in allowlist or not _is_forbidden(filename):
+        if normalized in allowlist or not _is_forbidden(normalized):
             continue
         print(
-            f"{filename}: looks like a CDK/Terraform state or context file - these "
+            f"{filename}: looks like a CDK/Terraform state, context or output file - these "
             f"hold resolved, account-specific values (and Terraform state can hold "
             f"real secrets). If committing it is deliberate, add its path to "
             f"{ALLOWLIST_FILENAME}."

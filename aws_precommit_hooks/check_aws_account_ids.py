@@ -2,7 +2,11 @@
 
 AWS account IDs are 12-digit numbers. This hook flags any 12-digit number
 that isn't a recognised placeholder, so a real account ID doesn't end up
-committed to git history by accident.
+committed to git history by accident. It also finds the hyphenated form that
+the AWS console shows (1234-5678-9012).
+
+Digits inside a UUID or a long hex string (a hash or commit SHA) are ignored.
+Messages show only the last 4 digits, so a CI log doesn't repeat the ID.
 
 Always allowed:
   - 123456789012, 111122223333, 444455556666 (AWS's own documentation example
@@ -13,7 +17,8 @@ Always allowed:
   - any 12-digit string made of six doubled digits whose values step by a
     constant +1 or -1 (mod 10), e.g. 112233445566, 221100998877
 
-Per-repo exceptions:
+Per-repo exceptions, for 12-digit numbers that are not account IDs. In a public
+repo, don't use these for a real account ID: that still publishes it.
   - add the ID to a `.precommit-hooks-allowlist.txt` file at the repo root
     (one ID per line, '#' starts a comment), or
   - append `# allow-account-id` to the offending line.
@@ -21,11 +26,14 @@ Per-repo exceptions:
 
 import re
 import sys
-from pathlib import Path
 
-ACCOUNT_ID_RE = re.compile(r"(?<!\d)\d{12}(?!\d)")
+from aws_precommit_hooks._common import ALLOWLIST_FILENAME, load_allowlist, read_text
+
+ACCOUNT_ID_RE = re.compile(r"(?<!\d)\d{12}(?!\d)|(?<![\w-])\d{4}-\d{4}-\d{4}(?![\w-])")
+HASH_OR_UUID_RE = re.compile(
+    r"(?<![0-9a-f])(?:[0-9a-f]{32,}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?![0-9a-f])", re.IGNORECASE
+)
 ALWAYS_ALLOWED = {"123456789012", "111122223333", "444455556666"}
-ALLOWLIST_FILENAME = ".precommit-hooks-allowlist.txt"
 INLINE_MARKER = "allow-account-id"
 
 
@@ -60,41 +68,31 @@ def _is_placeholder_pattern(candidate: str) -> bool:
     )
 
 
-def _load_repo_allowlist() -> set:
-    allowlist_path = Path.cwd() / ALLOWLIST_FILENAME
-    if not allowlist_path.exists():
-        return set()
-    entries = set()
-    for line in allowlist_path.read_text().splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            entries.add(line)
-    return entries
-
-
 def main(argv=None) -> int:
     argv = argv if argv is not None else sys.argv[1:]
-    allowlist = ALWAYS_ALLOWED | _load_repo_allowlist()
+    allowlist = ALWAYS_ALLOWED | {entry.replace("-", "") for entry in load_allowlist()}
     failed = False
 
     for filename in argv:
-        path = Path(filename)
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+        text = read_text(filename)
+        if text is None:
+            failed = True
             continue
 
         for lineno, line in enumerate(text.splitlines(), start=1):
             if INLINE_MARKER in line:
                 continue
+            hashes = [m.span() for m in HASH_OR_UUID_RE.finditer(line)]
             for match in ACCOUNT_ID_RE.finditer(line):
-                candidate = match.group()
+                if any(start <= match.start() and match.end() <= end for start, end in hashes):
+                    continue
+                candidate = match.group().replace("-", "")
                 if candidate in allowlist or _is_placeholder_pattern(candidate):
                     continue
                 print(
-                    f"{filename}:{lineno}: possible real AWS account ID '{candidate}' "
-                    f"committed to git. Use a placeholder (e.g. 123456789012), add it to "
-                    f"{ALLOWLIST_FILENAME}, or mark the line with '# {INLINE_MARKER}'."
+                    f"{filename}:{lineno}: possible real AWS account ID ending '{candidate[-4:]}' "
+                    f"committed to git. Use a placeholder (e.g. 123456789012). If it is not an "
+                    f"account ID, add it to {ALLOWLIST_FILENAME}, or mark the line with '# {INLINE_MARKER}'."
                 )
                 failed = True
 
