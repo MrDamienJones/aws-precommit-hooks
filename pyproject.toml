@@ -10,6 +10,8 @@ no-destroy-removal-policy = "aws_precommit_hooks.check_destroy_removal_policy:ma
 no-committed-iac-state = "aws_precommit_hooks.check_committed_iac_state:main"
 require-cdk-nag-present = "aws_precommit_hooks.check_cdk_nag_present:main"
 no-push-from-main = "aws_precommit_hooks.check_no_push_from_main:main"
+no-raw-data-files = "aws_precommit_hooks.check_raw_data_files:main"
+no-personal-paths = "aws_precommit_hooks.check_personal_paths:main"
 
 [build-system]
 requires = ["setuptools>=61.0"]
