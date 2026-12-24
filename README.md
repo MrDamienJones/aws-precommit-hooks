@@ -1,7 +1,7 @@
-# aws-precommit-hooks
+# precommit-hooks
 
-Shared [pre-commit](https://pre-commit.com) hooks for AWS repos. They are not tied to one AWS
-account or organisation, so you can use them in any repo.
+Shared [pre-commit](https://pre-commit.com) hooks. Some are for AWS repos, and some
+are for any repo. They are not tied to one AWS account or organisation.
 
 This repo is public so that my own workflows can use it. You can use it under the
 [MIT licence](LICENSE), but I do not offer support, and hooks can change between versions.
@@ -105,17 +105,17 @@ Add the hooks you want to that repo's `.pre-commit-config.yaml`:
 default_install_hook_types: [pre-commit, pre-push]
 
 repos:
-  - repo: https://github.com/MrDamienJones/aws-precommit-hooks
-    rev: v1.0.0
+  - repo: https://github.com/MrDamienJones/precommit-hooks
+    rev: v1.1.0
     hooks:
       - id: no-real-aws-account-ids
       - id: no-destroy-removal-policy
       - id: no-committed-iac-state
       - id: require-cdk-nag-present
       - id: no-push-from-main
+      - id: no-raw-data-files
+      - id: no-personal-paths
 ```
-
-`no-raw-data-files` and `no-personal-paths` are not in v1.0.0. They need v1.1.0.
 
 `no-push-from-main` runs at the `pre-push` stage, not the default `pre-commit` stage. The
 `default_install_hook_types` line makes `pre-commit install` install both. Without that line, the
