@@ -2,7 +2,6 @@
 
 import codecs
 from pathlib import Path
-from typing import Optional
 
 ALLOWLIST_FILENAME = ".precommit-hooks-allowlist.txt"
 
@@ -29,7 +28,7 @@ def decode(data: bytes) -> str:
         return data.decode("cp1252", errors="replace")
 
 
-def read_text(filename: str) -> Optional[str]:
+def read_text(filename: str) -> str | None:
     """Return the file's text, or None (with a message) if it can't be read.
 
     Callers must treat None as a failure: an unread file is an unchecked file.
