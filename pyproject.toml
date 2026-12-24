@@ -1,7 +1,7 @@
 [project]
-name = "aws-precommit-hooks"
+name = "precommit-hooks"
 version = "1.1.0"
-description = "Shared pre-commit hooks for AWS repos, reused across unrelated accounts/orgs"
+description = "Shared pre-commit hooks for AWS repos and general use"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
