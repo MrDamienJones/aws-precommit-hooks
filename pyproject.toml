@@ -1,8 +1,9 @@
 [project]
 name = "aws-precommit-hooks"
-version = "0.1.0"
+version = "1.1.0"
 description = "Shared pre-commit hooks for AWS repos, reused across unrelated accounts/orgs"
 requires-python = ">=3.9"
+license = { file = "LICENSE" }
 
 [project.scripts]
 no-real-aws-account-ids = "aws_precommit_hooks.check_aws_account_ids:main"

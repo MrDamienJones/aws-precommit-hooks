@@ -11,7 +11,7 @@
   name: Require ack on RemovalPolicy.DESTROY
   description: >
     Fails if RemovalPolicy.DESTROY is committed without an explicit
-    '# allow-destroy-policy' marker on the line.
+    'allow-destroy-policy' comment on the line.
   entry: no-destroy-removal-policy
   language: python
   types_or: [python, ts]
@@ -19,7 +19,8 @@
 - id: no-committed-iac-state
   name: Block committed CDK/Terraform state files
   description: >
-    Fails if cdk.context.json or a Terraform .tfstate file is committed.
+    Fails if a Terraform .tfstate file or backup, cdk.context.json or anything
+    in cdk.out is committed.
   entry: no-committed-iac-state
   language: python
   types: [file]
@@ -27,18 +28,18 @@
 - id: require-cdk-nag-present
   name: Require cdk-nag wiring in CDK entrypoints
   description: >
-    Fails if a file constructs a cdk.App() but never mentions
-    AwsSolutionsChecks. A cheap presence check, not real verification -
+    Fails if a file constructs a CDK App but never mentions a cdk-nag rule
+    pack such as AwsSolutionsChecks. A cheap presence check, not real verification -
     pair with a pytest test that actually synthesizes the stack.
   entry: require-cdk-nag-present
   language: python
   types: [python]
 
 - id: no-push-from-main
-  name: Block direct push from main/master
+  name: Block direct push to main/master
   description: >
-    Fails a `git push` made while checked out on main/master directly. A
-    local speed bump, not real enforcement - pair with branch protection on
+    Fails a `git push` that targets main/master, whichever branch is checked
+    out. A local speed bump, not real enforcement - pair with branch protection on
     the remote.
   entry: no-push-from-main
   language: python
@@ -49,7 +50,7 @@
 - id: no-raw-data-files
   name: Block committed data files
   description: >
-    Fails if a data file (CSV, Parquet, Excel and similar) is committed. Use
+    Fails if a data file (CSV, Parquet, Excel, SQLite and similar) is committed. Use
     `--also` to block more filename patterns.
   entry: no-raw-data-files
   language: python

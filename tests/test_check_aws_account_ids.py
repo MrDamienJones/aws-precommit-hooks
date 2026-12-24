@@ -63,10 +63,11 @@ class TestRepeatedDigit:
 
 class TestRealLookingIdsAreFlagged:
     def test_flags_real_looking_id(self, tmp_path, capsys):
-        path = _write(tmp_path, 'account = "575958560150"\n')  # allow-account-id
+        path = _write(tmp_path, 'account = "314159265358"\n')  # allow-account-id
         assert main([str(path)]) == 1
         out = capsys.readouterr().out
-        assert "575958560150" in out  # allow-account-id
+        assert "5358" in out
+        assert "314159265358" not in out  # allow-account-id
         assert str(path) in out
 
     def test_flags_alternating_digits(self, tmp_path):
@@ -74,28 +75,28 @@ class TestRealLookingIdsAreFlagged:
         assert main([str(path)]) == 1
 
     def test_reports_correct_line_number(self, tmp_path, capsys):
-        path = _write(tmp_path, '# comment\n# comment\naccount = "575958560150"\n')  # allow-account-id
+        path = _write(tmp_path, '# comment\n# comment\naccount = "314159265358"\n')  # allow-account-id
         main([str(path)])
         assert f"{path}:3:" in capsys.readouterr().out
 
 
 class TestExceptions:
     def test_inline_marker_suppresses_finding(self, tmp_path):
-        path = _write(tmp_path, 'account = "575958560150"  # allow-account-id\n')
+        path = _write(tmp_path, 'account = "314159265358"  # allow-account-id\n')
         assert main([str(path)]) == 0
 
     def test_repo_allowlist_file_suppresses_finding(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        (tmp_path / ".precommit-hooks-allowlist.txt").write_text("575958560150\n")  # allow-account-id
-        path = _write(tmp_path, 'account = "575958560150"\n')  # allow-account-id
+        (tmp_path / ".precommit-hooks-allowlist.txt").write_text("314159265358\n")  # allow-account-id
+        path = _write(tmp_path, 'account = "314159265358"\n')  # allow-account-id
         assert main([str(path)]) == 0
 
     def test_allowlist_comments_are_ignored(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         (tmp_path / ".precommit-hooks-allowlist.txt").write_text(
-            "# our sandbox account\n575958560150\n"  # allow-account-id
+            "# our sandbox account\n314159265358\n"  # allow-account-id
         )
-        path = _write(tmp_path, 'account = "575958560150"\n')  # allow-account-id
+        path = _write(tmp_path, 'account = "314159265358"\n')  # allow-account-id
         assert main([str(path)]) == 0
 
 
@@ -106,5 +107,28 @@ class TestBoundaries:
         assert main([str(path)]) == 0
 
     def test_ignores_11_and_13_digit_numbers(self, tmp_path):
-        path = _write(tmp_path, 'a = "5759585601501"\nb = "57595856015"\n')
+        path = _write(tmp_path, 'a = "3141592653581"\nb = "31415926535"\n')
+        assert main([str(path)]) == 0
+
+    def test_flags_hyphenated_id(self, tmp_path):
+        path = _write(tmp_path, "account 3141-5926-5358\n")  # allow-account-id
+        assert main([str(path)]) == 1
+
+    def test_hyphenated_placeholder_and_card_number_pass(self, tmp_path):
+        path = _write(tmp_path, "1234-5678-9012 and 3141-5926-5358-9793\n")
+        assert main([str(path)]) == 0
+
+    def test_ignores_digits_inside_hashes_and_uuids(self, tmp_path):
+        digits = "314159265358"  # allow-account-id
+        path = _write(tmp_path, f"sha256:{'ab' * 13}{digits}\n0f8fad5b-d9cb-469f-a165-{digits}\n")
+        assert main([str(path)]) == 0
+
+    def test_flags_id_next_to_letters(self, tmp_path):
+        path = _write(tmp_path, "bucket: data314159265358\n")  # allow-account-id
+        assert main([str(path)]) == 1
+
+    def test_hyphenated_allowlist_entry_works(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / ".precommit-hooks-allowlist.txt").write_text("3141-5926-5358\n")  # allow-account-id
+        path = _write(tmp_path, "3141-5926-5358 and 314159265358\n")  # allow-account-id
         assert main([str(path)]) == 0
