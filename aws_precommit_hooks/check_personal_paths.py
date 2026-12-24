@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 # A name that starts with <, %, $ or { is a placeholder or a variable, so it never matches.
-_NAME = r"(?P<name>[A-Za-z0-9_][\w.\-]*)"
+_NAME = r"(?P<name>[A-Za-z_][\w.\-]*)"
 PERSONAL_PATH_RES = (
     re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/]+Users[\\/]+" + _NAME, re.IGNORECASE),
     # Not after a word or a dot, so a web address such as example.com/home/page is left alone.
