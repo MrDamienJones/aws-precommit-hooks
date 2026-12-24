@@ -55,7 +55,7 @@ def main(argv=None) -> int:
         normalized = filename.replace("\\", "/")
         if not _is_forbidden(normalized, args.also):
             continue
-        if any(fnmatchcase(normalized, entry) for entry in allowlist):
+        if any(fnmatchcase(normalized.lower(), entry.lower()) for entry in allowlist):
             continue
         print(
             f"{filename}: looks like a data file - git would keep every version of it. "
