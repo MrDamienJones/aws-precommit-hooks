@@ -18,7 +18,7 @@ repos:
         args: [--baseline, .secrets.baseline]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 75b98813cfb7e663870a28c74366a1e99d7bfe79  # frozen: v0.6.9  # pragma: allowlist secret
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8  # pragma: allowlist secret
     hooks:
       - id: ruff
         args: [--fix]
